@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CropWise TN - Home</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <header>
+        <div class="container">
+            <h1>🌾 CropWise TN</h1>
+            <nav>
+                <select id="languageSelect" onchange="changeLanguage()">
+                    <option value="en">English</option>
+                    <option value="ta">தமிழ்</option>
+                </select>
+            </nav>
+        </div>
+    </header>
+
+    <main class="container">
+        <section class="hero">
+            <h2 data-en="Smart Crop Yield Prediction for Tamil Nadu" 
+                data-ta="தமிழ்நாட்டிற்கான ஸ்மார்ட் பயிர் விளைச்சல் கணிப்பு">
+                Smart Crop Yield Prediction for Tamil Nadu
+            </h2>
+            <p data-en="AI-powered predictions to help farmers make informed decisions" 
+               data-ta="விவசாயிகள் தகவலறிந்த முடிவுகளை எடுக்க AI-இயங்கும் கணிப்புகள்">
+                AI-powered predictions to help farmers make informed decisions
+            </p>
+            <a href="/predict" class="btn btn-primary" 
+               data-en="Get Started" 
+               data-ta="தொடங்கவும்">
+                Get Started
+            </a>
+        </section>
+
+        <section class="features">
+            <div class="feature-card">
+                <h3 data-en="Yield Prediction" data-ta="விளைச்சல் கணிப்பு">Yield Prediction</h3>
+                <p data-en="Accurate crop yield forecasts based on your location and conditions" 
+                   data-ta="உங்கள் இடம் மற்றும் நிலைமைகளின் அடிப்படையில் துல்லியமான பயிர் விளைச்சல் கணிப்புகள்">
+                    Accurate crop yield forecasts based on your location and conditions
+                </p>
+            </div>
+
+            <div class="feature-card">
+                <h3 data-en="Market Insights" data-ta="சந்தை நுண்ணறிவு">Market Insights</h3>
+                <p data-en="Get predicted market prices at harvest time" 
+                   data-ta="அறுவடை நேரத்தில் கணிக்கப்பட்ட சந்தை விலைகளைப் பெறுங்கள்">
+                    Get predicted market prices at harvest time
+                </p>
+            </div>
+
+            <div class="feature-card">
+                <h3 data-en="Expert Recommendations" data-ta="நிபுணர் பரிந்துரைகள்">Expert Recommendations</h3>
+                <p data-en="Irrigation, pesticides, and multi-cropping suggestions" 
+                   data-ta="நீர்ப்பாசனம், பூச்சிக்கொல்லிகள் மற்றும் பல-பயிர் பரிந்துரைகள்">
+                    Irrigation, pesticides, and multi-cropping suggestions
+                </p>
+            </div>
+        </section>
+    </main>
+
+    <footer>
+        <div class="container">
+            <p data-en="© 2025 CropWise TN. Empowering Tamil Nadu Farmers." 
+               data-ta="© 2025 CropWise TN. தமிழ்நாடு விவசாயிகளுக்கு அதிகாரம் அளித்தல்.">
+                © 2025 CropWise TN. Empowering Tamil Nadu Farmers.
+            </p>
+        </div>
+    </footer>
+
+    <script>
+        // Load saved language from localStorage or default to English
+        let currentLang = localStorage.getItem('preferredLanguage') || 'en';
+
+        function changeLanguage() {
+            currentLang = document.getElementById('languageSelect').value;
+            localStorage.setItem('preferredLanguage', currentLang);
+            updateTexts();
+        }
+
+        function updateTexts() {
+            document.querySelectorAll('[data-en]').forEach(element => {
+                element.textContent = element.getAttribute('data-' + currentLang);
+            });
+        }
+
+        // Initialize language on page load
+        document.addEventListener('DOMContentLoaded', function() {
+            document.getElementById('languageSelect').value = currentLang;
+            updateTexts();
+        });
+    </script>
+</body>
+</html>

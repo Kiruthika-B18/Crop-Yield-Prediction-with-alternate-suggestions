@@ -1,0 +1,1207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CropWise TN - Predict</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        body {
+            background-color: #f5f9f5;
+            color: #333;
+            line-height: 1.6;
+        }
+        
+        .container {
+            width: 90%;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 0 15px;
+        }
+        
+        header {
+            background-color: #10b981;
+            color: white;
+            padding: 1rem 0;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+        
+        header .container {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        h1 a {
+            color: white;
+            text-decoration: none;
+        }
+        
+        nav select {
+            padding: 8px 12px;
+            border-radius: 4px;
+            border: none;
+            background-color: white;
+            color: #333;
+        }
+        
+        main {
+            padding: 2rem 0;
+        }
+        
+        h2 {
+            text-align: center;
+            color: #34d399;
+            margin-bottom: 2rem;
+            font-size: 2rem;
+        }
+        
+        .prediction-form {
+            background-color: white;
+            padding: 2rem;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+            margin-bottom: 2rem;
+        }
+        
+        .form-row {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 1.5rem;
+        }
+        
+        .form-group {
+            margin-bottom: 1.5rem;
+        }
+        
+        .form-group label {
+            display: block;
+            margin-bottom: 0.5rem;
+            font-weight: 600;
+            color: #059669;
+        }
+        
+        .form-group select, .form-group input {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 1rem;
+        }
+        
+        .btn {
+            display: inline-block;
+            padding: 12px 24px;
+            border-radius: 4px;
+            text-decoration: none;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            border: none;
+            cursor: pointer;
+            font-size: 1rem;
+        }
+        
+        .btn-primary {
+            background-color: #059669;
+            color: white;
+        }
+        
+        .btn-primary:hover {
+            background-color: #34d399;
+        }
+        
+        .loading, .error {
+            text-align: center;
+            padding: 2rem;
+            border-radius: 8px;
+            margin-bottom: 2rem;
+        }
+        
+        .loading {
+            background-color: #e8f5e9;
+            color: #2e7d32;
+        }
+        
+        .error {
+            background-color: #ffebee;
+            color: #c62828;
+        }
+        
+        @media (max-width: 768px) {
+            .form-row {
+                grid-template-columns: 1fr;
+            }
+            
+            h2 {
+                font-size: 1.5rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <div class="container">
+            <h1><a href="/">🌾 CropWise TN</a></h1>
+            <nav>
+                <select id="languageSelect" onchange="changeLanguage()">
+                    <option value="en">English</option>
+                    <option value="ta">தமிழ்</option>
+                </select>
+            </nav>
+        </div>
+    </header>
+
+    <main class="container">
+        <h2 data-en="Crop Yield Prediction" data-ta="பயிர் விளைச்சல் கணிப்பு">Crop Yield Prediction</h2>
+
+        <form id="predictionForm" class="prediction-form">
+            <div class="form-row">
+                <div class="form-group">
+                    <label data-en="District" data-ta="மாவட்டம்">District</label>
+                    <select id="district" name="district" required onchange="loadTaluks()">
+                        <!-- Options will be populated by JavaScript -->
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label data-en="Taluk" data-ta="தாலுகா">Taluk</label>
+                    <select id="taluk" name="taluk" required>
+                        <option value="" data-en="Select District First" data-ta="முதலில் மாவட்டத்தைத் தேர்ந்தெடுக்கவும்">Select District First</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label data-en="Month" data-ta="மாதம்">Month</label>
+                    <select id="month" name="month" required onchange="loadClimate()">
+                        <!-- Options will be populated by JavaScript -->
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label data-en="Year" data-ta="ஆண்டு">Year</label>
+                    <input type="number" id="year" name="year" min="1990" max="2030" value="2025" required>
+                </div>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label data-en="Temperature (°C)" data-ta="வெப்பநிலை (°C)">Temperature (°C)</label>
+                    <input type="number" id="temperature" name="temperature" step="0.1" required readonly>
+                </div>
+
+                <div class="form-group">
+                    <label data-en="Rainfall (mm)" data-ta="மழைப்பொழிவு (mm)">Rainfall (mm)</label>
+                    <input type="number" id="rainfall" name="rainfall" step="0.1" required readonly>
+                </div>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label data-en="Soil Type" data-ta="மண் வகை">Soil Type</label>
+                    <select id="soilType" name="soilType" required>
+                        <!-- Options will be populated by JavaScript -->
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label data-en="Land Area (hectares)" data-ta="நில பரப்பளவு (ஹெக்டேர்)">Land Area (hectares)</label>
+                    <input type="number" id="landArea" name="landArea" step="0.1" min="0.1" required>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label data-en="Crop Type" data-ta="பயிர் வகை">Crop Type</label>
+                <select id="cropType" name="cropType" required>
+                    <!-- Options will be populated by JavaScript -->
+                </select>
+            </div>
+
+            <button type="submit" class="btn btn-primary" data-en="Predict Yield" data-ta="விளைச்சலை கணிக்கவும்">
+                Predict Yield
+            </button>
+        </form>
+
+        <div id="loading" class="loading" style="display: none;">
+            <p data-en="Analyzing..." data-ta="பகுப்பாய்வு செய்கிறது...">Analyzing...</p>
+        </div>
+
+        <div id="error" class="error" style="display: none;">
+            <p id="errorMessage"></p>
+        </div>
+    </main>
+
+    <script>
+        // Load saved language from localStorage or default to English
+        let currentLang = localStorage.getItem('preferredLanguage') || 'en';
+        
+        // Complete Tamil Nadu Districts with ALL Taluks
+        const districts = [
+            { en: "Ariyalur", ta: "அரியலூர்" },
+            { en: "Chengalpattu", ta: "செங்கல்பட்டு" },
+            { en: "Chennai", ta: "சென்னை" },
+            { en: "Coimbatore", ta: "கோயம்புத்தூர்" },
+            { en: "Cuddalore", ta: "கடலூர்" },
+            { en: "Dharmapuri", ta: "தருமபுரி" },
+            { en: "Dindigul", ta: "திண்டுக்கல்" },
+            { en: "Erode", ta: "ஈரோடு" },
+            { en: "Kallakurichi", ta: "கள்ளக்குறிச்சி" },
+            { en: "Kanchipuram", ta: "காஞ்சிபுரம்" },
+            { en: "Kanyakumari", ta: "கன்னியாகுமரி" },
+            { en: "Karur", ta: "கரூர்" },
+            { en: "Krishnagiri", ta: "கிருஷ்ணகிரி" },
+            { en: "Madurai", ta: "மதுரை" },
+            { en: "Mayiladuthurai", ta: "மயிலாடுதுறை" },
+            { en: "Nagapattinam", ta: "நாகப்பட்டினம்" },
+            { en: "Namakkal", ta: "நாமக்கல்" },
+            { en: "Nilgiris", ta: "நீலகிரி" },
+            { en: "Perambalur", ta: "பெரம்பலூர்" },
+            { en: "Pudukkottai", ta: "புதுக்கோட்டை" },
+            { en: "Ramanathapuram", ta: "ராமநாதபுரம்" },
+            { en: "Ranipet", ta: "ராணிப்பேட்டை" },
+            { en: "Salem", ta: "சேலம்" },
+            { en: "Sivaganga", ta: "சிவகங்கை" },
+            { en: "Tenkasi", ta: "தென்காசி" },
+            { en: "Thanjavur", ta: "தஞ்சாவூர்" },
+            { en: "Theni", ta: "தேனி" },
+            { en: "Thoothukudi", ta: "தூத்துக்குடி" },
+            { en: "Tiruchirappalli", ta: "திருச்சிராப்பள்ளி" },
+            { en: "Tirunelveli", ta: "திருநெல்வேலி" },
+            { en: "Tirupathur", ta: "திருப்பத்தூர்" },
+            { en: "Tiruppur", ta: "திருப்பூர்" },
+            { en: "Tiruvallur", ta: "திருவள்ளூர்" },
+            { en: "Tiruvannamalai", ta: "திருவண்ணாமலை" },
+            { en: "Tiruvarur", ta: "திருவாரூர்" },
+            { en: "Vellore", ta: "வேலூர்" },
+            { en: "Viluppuram", ta: "விழுப்புரம்" },
+            { en: "Virudhunagar", ta: "விருதுநகர்" }
+        ];
+        
+        const talukasByDistrict = {
+    "Ariyalur": [
+        { en: "Ariyalur", ta: "அரியலூர்" },
+        { en: "Sendurai", ta: "செந்துறை" },
+        { en: "Udaiyarpalayam", ta: "உடையார்பாளையம்" },
+        { en: "Andimadam", ta: "அண்டிமடம்" }
+    ],
+    "Chengalpattu": [
+        { en: "Chengalpattu", ta: "செங்கல்பட்டு" },
+        { en: "Chithamur", ta: "சித்தமூர்" },
+        { en: "Madurantakam", ta: "மதுராந்தகம்" },
+        { en: "Pallavaram", ta: "பல்லாவரம்" },
+        { en: "Thiruporur", ta: "திருபோரூர்" },
+        { en: "Tirukalukundram", ta: "திருக்கழுகுன்றம்" },
+        { en: "Vandalur", ta: "வண்டலூர்" },
+        { en: "Cheyyur", ta: "சேயூர்" },
+        { en: "Lathur", ta: "லத்தூர்" }
+    ],
+    "Chennai": [
+        { en: "Egmore", ta: "எழும்பூர்" },
+        { en: "Fort Tondiarpet", ta: "கோட்டை தொண்டியார்பேட்டை" },
+        { en: "Mambalam", ta: "மாம்பலம்" },
+        { en: "Mylapore", ta: "மயிலாப்பூர்" },
+        { en: "Perambur", ta: "பெரம்பூர்" },
+        { en: "Purasawalkam", ta: "புரசைவாக்கம்" },
+        { en: "Tondiarpet", ta: "தொண்டியார்பேட்டை" },
+        { en: "Aminjikarai", ta: "அமின்ஜிகாரை" },
+        { en: "Guindy", ta: "கிண்டி" },
+        { en: "Velachery", ta: "வேளச்சேரி" }
+    ],
+    "Coimbatore": [
+        { en: "Coimbatore North", ta: "கோயம்புத்தூர் வடக்கு" },
+        { en: "Coimbatore South", ta: "கோயம்புத்தூர் தெற்கு" },
+        { en: "Madukkarai", ta: "மடுக்கரை" },
+        { en: "Mettupalayam", ta: "மேட்டுப்பாளையம்" },
+        { en: "Perur", ta: "பேரூர்" },
+        { en: "Pollachi", ta: "பொள்ளாச்சி" },
+        { en: "Sulur", ta: "சூலூர்" },
+        { en: "Valparai", ta: "வால்பாறை" },
+        { en: "Annur", ta: "அன்னூர்" },
+        { en: "Kinathukadavu", ta: "கிணத்துக்கடவு" }
+    ],
+    "Cuddalore": [
+        { en: "Cuddalore", ta: "கடலூர்" },
+        { en: "Chidambaram", ta: "சிதம்பரம்" },
+        { en: "Kattumannarkoil", ta: "கட்டுமன்னார்கோயில்" },
+        { en: "Kurinjipadi", ta: "குரிஞ்சிப்பாடி" },
+        { en: "Panruti", ta: "பண்ருட்டி" },
+        { en: "Srimushnam", ta: "ஸ்ரீமுஷ்ணம்" },
+        { en: "Virudhachalam", ta: "விருத்தாச்சலம்" },
+        { en: "Bhuvanagiri", ta: "புவனகிரி" },
+        { en: "Komaratchi", ta: "கோமராச்சி" }
+    ],
+    "Dharmapuri": [
+        { en: "Dharmapuri", ta: "தருமபுரி" },
+        { en: "Harur", ta: "அரூர்" },
+        { en: "Kadathur", ta: "கடத்தூர்" },
+        { en: "Nallampalli", ta: "நல்லம்பள்ளி" },
+        { en: "Palacode", ta: "பாலக்கோடு" },
+        { en: "Pappireddipatti", ta: "பப்பிரெட்டிபட்டி" },
+        { en: "Pennagaram", ta: "பென்னாகரம்" },
+        { en: "Morappur", ta: "மொரப்பூர்" }
+    ],
+    "Dindigul": [
+        { en: "Dindigul", ta: "திண்டுக்கல்" },
+        { en: "Athoor", ta: "ஆத்தூர்" },
+        { en: "Guziliamparai", ta: "குழிலியம்பாறை" },
+        { en: "Kodaikanal", ta: "கோடைக்கானல்" },
+        { en: "Natham", ta: "நத்தம்" },
+        { en: "Nilakottai", ta: "நிலக்கோட்டை" },
+        { en: "Oddanchatram", ta: "ஒட்டன்சத்திரம்" },
+        { en: "Palani", ta: "பழனி" },
+        { en: "Vedasandur", ta: "வேதசந்தூர்" },
+        { en: "Batlagundu", ta: "பட்டலகுண்டு" },
+        { en: "Reddiarchatram", ta: "ரெட்டியார்சத்திரம்" }
+    ],
+    "Erode": [
+        { en: "Erode", ta: "ஈரோடு" },
+        { en: "Anthiyur", ta: "அந்தியூர்" },
+        { en: "Bhavani", ta: "பவானி" },
+        { en: "Gobichettipalayam", ta: "கோபிசெட்டிபாளையம்" },
+        { en: "Kangeyam", ta: "காங்கேயம்" },
+        { en: "Perundurai", ta: "பெருந்துறை" },
+        { en: "Sathyamangalam", ta: "சத்தியமங்கலம்" },
+        { en: "Thalawady", ta: "தலவாடி" },
+        { en: "Modakurichi", ta: "மோடகுரிச்சி" },
+        { en: "Nambiyur", ta: "நம்பியூர்" }
+    ],
+    "Kallakurichi": [
+        { en: "Kallakurichi", ta: "கள்ளக்குறிச்சி" },
+        { en: "Chinnasalem", ta: "சின்னசேலம்" },
+        { en: "Kalrayan Hills", ta: "கல்ராயன் மலை" },
+        { en: "Sankarapuram", ta: "சங்கராபுரம்" },
+        { en: "Thirukovilur", ta: "திருக்கோவிலூர்" },
+        { en: "Tirunavalur", ta: "திருநாவலூர்" },
+        { en: "Ulundurpettai", ta: "உளுந்தூர்பேட்டை" },
+        { en: "Rishivandiyam", ta: "ரிஷிவந்தியம்" },
+        { en: "Mugaiyur", ta: "முகையூர்" }
+    ],
+    "Kanchipuram": [
+        { en: "Kanchipuram", ta: "காஞ்சிபுரம்" },
+        { en: "Uthiramerur", ta: "உத்திரமேரூர்" },
+        { en: "Walajabad", ta: "வாலாஜாபாத்" },
+        { en: "Sriperumbudur", ta: "ஸ்ரீபெரும்புதூர்" },
+        { en: "Kundrathur", ta: "குந்திரத்தூர்" }
+    ],
+    "Kanyakumari": [
+        { en: "Agastheeswaram", ta: "அகஸ்தீஸ்வரம்" },
+        { en: "Kalkulam", ta: "கல்குளம்" },
+        { en: "Killiyoor", ta: "கிள்ளியூர்" },
+        { en: "Thovala", ta: "தோவாளை" },
+        { en: "Vilavancode", ta: "விலவன்கோடு" },
+        { en: "Munchirai", ta: "முஞ்சிரை" },
+        { en: "Melpuram", ta: "மேல்புரம்" }
+    ],
+    "Karur": [
+        { en: "Karur", ta: "கரூர்" },
+        { en: "Aravakurichi", ta: "அரவக்குறிச்சி" },
+        { en: "Kadavur", ta: "கடவூர்" },
+        { en: "Krishnarayapuram", ta: "கிருஷ்ணராயபுரம்" },
+        { en: "Kulithalai", ta: "குளித்தலை" },
+        { en: "Thanthoni", ta: "தான்தோணி" },
+        { en: "Pugalur", ta: "புகலூர்" },
+        { en: "Manmangalam", ta: "மன்மங்கலம்" }
+    ],
+    "Krishnagiri": [
+        { en: "Krishnagiri", ta: "கிருஷ்ணகிரி" },
+        { en: "Bargur", ta: "பர்கூர்" },
+        { en: "Hosur", ta: "ஓசூர்" },
+        { en: "Pochampalli", ta: "பொச்சம்பள்ளி" },
+        { en: "Shoolagiri", ta: "சூளகிரி" },
+        { en: "Uthangarai", ta: "உத்தங்கரை" },
+        { en: "Denkanikottai", ta: "தேன்கனிக்கோட்டை" },
+        { en: "Kelamangalam", ta: "கேளமங்கலம்" }
+    ],
+    "Madurai": [
+        { en: "Madurai North", ta: "மதுரை வடக்கு" },
+        { en: "Madurai South", ta: "மதுரை தெற்கு" },
+        { en: "Melur", ta: "மேலூர்" },
+        { en: "Thirumangalam", ta: "திருமங்கலம்" },
+        { en: "Thiruparankundram", ta: "திருப்பரங்குன்றம்" },
+        { en: "Usilampatti", ta: "உசிலம்பட்டி" },
+        { en: "Vadipatti", ta: "வடிபட்டி" },
+        { en: "Kallikudi", ta: "கள்ளிக்குடி" },
+        { en: "Sedapatti", ta: "சேடப்பட்டி" }
+    ],
+    "Mayiladuthurai": [
+        { en: "Mayiladuthurai", ta: "மயிலாடுதுறை" },
+        { en: "Kuthalam", ta: "குத்தாலம்" },
+        { en: "Sirkazhi", ta: "சீர்காழி" },
+        { en: "Tharangambadi", ta: "தரங்கம்பாடி" },
+        { en: "Kollumangudi", ta: "கொள்ளுமங்குடி" }
+    ],
+    "Nagapattinam": [
+        { en: "Nagapattinam", ta: "நாகப்பட்டினம்" },
+        { en: "Kilvelur", ta: "கீழ்வேளூர்" },
+        { en: "Thalainayar", ta: "தலைநாயர்" },
+        { en: "Thirukkuvalai", ta: "திருக்குவளை" },
+        { en: "Vedaranyam", ta: "வேதாரண்யம்" },
+        { en: "Keezhaiyur", ta: "கீழையூர்" }
+    ],
+    "Namakkal": [
+        { en: "Namakkal", ta: "நாமக்கல்" },
+        { en: "Kolli Hills", ta: "கொல்லி மலை" },
+        { en: "Paramathi-Velur", ta: "பரமத்தி-வேலூர்" },
+        { en: "Rasipuram", ta: "இராசிபுரம்" },
+        { en: "Tiruchengode", ta: "திருச்செங்கோடு" },
+        { en: "Mohanur", ta: "மோகனூர்" },
+        { en: "Kumarapalayam", ta: "குமாரபாளையம்" }
+    ],
+    "Nilgiris": [
+        { en: "Udhagamandalam", ta: "உதகமண்டலம்" },
+        { en: "Coonoor", ta: "குன்னூர்" },
+        { en: "Gudalur", ta: "கூடலூர்" },
+        { en: "Kotagiri", ta: "கோத்தகிரி" },
+        { en: "Kundah", ta: "குண்டா" },
+        { en: "Pandalur", ta: "பண்டலூர்" }
+    ],
+    "Perambalur": [
+        { en: "Perambalur", ta: "பெரம்பலூர்" },
+        { en: "Kunnam", ta: "குன்னம்" },
+        { en: "Veppanthattai", ta: "வெப்பந்தட்டை" },
+        { en: "Alathur", ta: "ஆலத்தூர்" }
+    ],
+    "Pudukkottai": [
+        { en: "Pudukkottai", ta: "புதுக்கோட்டை" },
+        { en: "Alangudi", ta: "அலங்குடி" },
+        { en: "Aranthangi", ta: "அரந்தangi" },
+        { en: "Avudayarkoil", ta: "அவுடையார்கோயில்" },
+        { en: "Gandarvakottai", ta: "கந்தர்வக்கோட்டை" },
+        { en: "Iluppur", ta: "இலுப்பூர்" },
+        { en: "Karambakudi", ta: "கரம்பாக்குடி" },
+        { en: "Kulathur", ta: "குளத்தூர்" },
+        { en: "Manamelkudi", ta: "மணமேல்குடி" },
+        { en: "Ponnamaravathi", ta: "பொன்னமராவதி" },
+        { en: "Thirumayam", ta: "திருமயம்" },
+        { en: "Annavasal", ta: "அன்னவாசல்" }
+    ],
+    "Ramanathapuram": [
+        { en: "Ramanathapuram", ta: "ராமநாதபுரம்" },
+        { en: "Kadaladi", ta: "கடலாடி" },
+        { en: "Kamuthi", ta: "காமுதி" },
+        { en: "Mudukulathur", ta: "முதுகுளத்தூர்" },
+        { en: "Paramakudi", ta: "பரமக்குடி" },
+        { en: "Rameswaram", ta: "ராமேஸ்வரம்" },
+        { en: "Tiruvadanai", ta: "திருவாடானை" },
+        { en: "Nainarkoil", ta: "நயினார்கோயில்" }
+    ],
+    "Ranipet": [
+        { en: "Ranipet", ta: "ராணிப்பேட்டை" },
+        { en: "Arakonam", ta: "அரக்கோணம்" },
+        { en: "Arcot", ta: "ஆற்காடு" },
+        { en: "Nemili", ta: "நெமிலி" },
+        { en: "Sholingur", ta: "சோளிங்கர்" },
+        { en: "Walajah", ta: "வாலாஜா" },
+        { en: "Kaivandampatti", ta: "கைவண்டம்பட்டி" }
+    ],
+    "Salem": [
+        { en: "Salem", ta: "சேலம்" },
+        { en: "Attur", ta: "ஆத்தூர்" },
+        { en: "Gangavalli", ta: "கங்கவல்லி" },
+        { en: "Mettur", ta: "மேட்டூர்" },
+        { en: "Omalur", ta: "ஓமலூர்" },
+        { en: "Peddanayakkanpalayam", ta: "பெட்டநாயக்கன்பாளையம்" },
+        { en: "Salem South", ta: "சேலம் தெற்கு" },
+        { en: "Salem West", ta: "சேலம் மேற்கு" },
+        { en: "Sankagiri", ta: "சங்ககிரி" },
+        { en: "Yercaud", ta: "ஏற்காடு" },
+        { en: "Edappadi", ta: "எடப்பாடி" },
+        { en: "Kadaiyampatti", ta: "கடையம்பட்டி" }
+    ],
+    "Sivaganga": [
+        { en: "Sivaganga", ta: "சிவகங்கை" },
+        { en: "Devakottai", ta: "தேவகோட்டை" },
+        { en: "Ilayangudi", ta: "இளையங்குடி" },
+        { en: "Kalaiyarkoil", ta: "கலையர்கோயில்" },
+        { en: "Karaikudi", ta: "கரைக்குடி" },
+        { en: "Manamadurai", ta: "மானாமதுரை" },
+        { en: "Singampunari", ta: "சிங்கம்புனரி" },
+        { en: "Thirupuvanam", ta: "திருப்புவனம்" },
+        { en: "Tiruppachethi", ta: "திருப்பச்சேரி" }
+    ],
+    "Tenkasi": [
+        { en: "Tenkasi", ta: "தென்காசி" },
+        { en: "Alangulam", ta: "அலங்குளம்" },
+        { en: "Kadayanallur", ta: "கடையநல்லூர்" },
+        { en: "Sankarankovil", ta: "சங்கரன்கோவில்" },
+        { en: "Shenkottai", ta: "செங்கோட்டை" },
+        { en: "Sivagiri", ta: "சிவகிரி" },
+        { en: "Veerakeralampudur", ta: "வீரகேரளம்புதூர்" },
+        { en: "Puliyangudi", ta: "புளியங்குடி" }
+    ],
+    "Thanjavur": [
+        { en: "Thanjavur", ta: "தஞ்சாவூர்" },
+        { en: "Kumbakonam", ta: "கும்பகோணம்" },
+        { en: "Orathanadu", ta: "ஓரத்தநாடு" },
+        { en: "Papanasam", ta: "பாபநாசம்" },
+        { en: "Pattukkottai", ta: "பட்டுக்கோட்டை" },
+        { en: "Peravurani", ta: "பேராவூரணி" },
+        { en: "Thiruvaiyaru", ta: "திருவையாறு" },
+        { en: "Thiruvidaimarudur", ta: "திருவிடைமருதூர்" },
+        { en: "Budalur", ta: "புடலூர்" },
+        { en: "Gandharvakottai", ta: "கந்தர்வக்கோட்டை" }
+    ],
+    "Theni": [
+        { en: "Theni", ta: "தேனி" },
+        { en: "Andipatti", ta: "அண்டிபட்டி" },
+        { en: "Bodinayakanur", ta: "போடிநாயக்கனூர்" },
+        { en: "Periyakulam", ta: "பெரியகுளம்" },
+        { en: "Uthamapalayam", ta: "உத்தமபாளையம்" },
+        { en: "Chinnamanur", ta: "சின்னமனூர்" },
+        { en: "Veerapandi", ta: "வீரபாண்டி" },
+        { en: "Cumbum", ta: "கும்பம்" }
+    ],
+    "Thoothukudi": [
+        { en: "Thoothukudi", ta: "தூத்துக்குடி" },
+        { en: "Ettayapuram", ta: "எட்டையாபுரம்" },
+        { en: "Kayathar", ta: "காயத்தார்" },
+        { en: "Kovilpatti", ta: "கோவில்பட்டி" },
+        { en: "Ottapidaram", ta: "ஒட்டப்பிடாரம்" },
+        { en: "Sathankulam", ta: "சாத்தான்குளம்" },
+        { en: "Srivaikuntam", ta: "ஸ்ரீவைகுண்டம்" },
+        { en: "Thiruchendur", ta: "திருச்செந்தூர்" },
+        { en: "Vilathikulam", ta: "விளாத்திகுளம்" },
+        { en: "Pudur", ta: "புதூர்" }
+    ],
+    "Tiruchirappalli": [
+        { en: "Tiruchirappalli", ta: "திருச்சிராப்பள்ளி" },
+        { en: "Lalgudi", ta: "லால்குடி" },
+        { en: "Manachanallur", ta: "மணச்சநல்லூர்" },
+        { en: "Manapparai", ta: "மானப்பராய்" },
+        { en: "Marungapuri", ta: "மருங்காபுரி" },
+        { en: "Musiri", ta: "முசிறி" },
+        { en: "Srirangam", ta: "ஸ்ரீரங்கம்" },
+        { en: "Thottiyam", ta: "தொட்டியம்" },
+        { en: "Thuraiyur", ta: "துறையூர்" },
+        { en: "Uppiliyapuram", ta: "உப்பிலியபுரம்" }
+    ],
+    "Tirunelveli": [
+        { en: "Tirunelveli", ta: "திருநெல்வேலி" },
+        { en: "Ambasamudram", ta: "அம்பாசமுத்திரம்" },
+        { en: "Nanguneri", ta: "நங்குநேரி" },
+        { en: "Palayamkottai", ta: "பாளையங்கோட்டை" },
+        { en: "Radhapuram", ta: "ராதாபுரம்" },
+        { en: "Sankarankovil", ta: "சங்கரன்கோவில்" },
+        { en: "Sivagiri", ta: "சிவகிரி" },
+        { en: "Thisayanvilai", ta: "திசையன்விளை" },
+        { en: "Valliyoor", ta: "வள்ளியூர்" },
+        { en: "Manur", ta: "மானூர்" }
+    ],
+    "Tirupathur": [
+        { en: "Tirupathur", ta: "திருப்பத்தூர்" },
+        { en: "Ambur", ta: "அம்பூர்" },
+        { en: "Natrampalli", ta: "நத்திரம்பள்ளி" },
+        { en: "Vaniyambadi", ta: "வாணியம்பாடி" },
+        { en: "Kandili", ta: "கந்திலி" }
+    ],
+    "Tiruppur": [
+        { en: "Tiruppur", ta: "திருப்பூர்" },
+        { en: "Avinashi", ta: "அவினாசி" },
+        { en: "Dharapuram", ta: "தாராபுரம்" },
+        { en: "Kangeyam", ta: "காங்கேயம்" },
+        { en: "Madathukulam", ta: "மடத்துக்குளம்" },
+        { en: "Palladam", ta: "பல்லடம்" },
+        { en: "Uthukuli", ta: "உதுகுழி" },
+        { en: "Kundadam", ta: "குண்டடம்" },
+        { en: "Mulanur", ta: "முலனூர்" }
+    ],
+    "Tiruvallur": [
+        { en: "Tiruvallur", ta: "திருவள்ளூர்" },
+        { en: "Ambattur", ta: "அம்பத்தூர்" },
+        { en: "Gummidipoondi", ta: "கும்மிடிப்பூண்டி" },
+        { en: "Pallipattu", ta: "பல்லிப்பட்டு" },
+        { en: "Ponneri", ta: "பொன்னேரி" },
+        { en: "Poonamallee", ta: "பூநகரி" },
+        { en: "Tiruttani", ta: "திருத்தணி" },
+        { en: "Uthukottai", ta: "உத்துக்கோட்டை" },
+        { en: "Kadambathur", ta: "கடம்பத்தூர்" },
+        { en: "Minjur", ta: "மிஞ்சூர்" }
+    ],
+    "Tiruvannamalai": [
+        { en: "Tiruvannamalai", ta: "திருவண்ணாமலை" },
+        { en: "Arani", ta: "அரண்முல்லை" },
+        { en: "Chengam", ta: "செங்கம்" },
+        { en: "Cheyyar", ta: "சேய்யார்" },
+        { en: "Jamunamarathur", ta: "ஜமுனாமரத்தூர்" },
+        { en: "Kalasapakkam", ta: "காளாசபாக்கம்" },
+        { en: "Keelpennaithur", ta: "கீழ்பென்னைத்தூர்" },
+        { en: "Polur", ta: "போளூர்" },
+        { en: "Thandrambattu", ta: "தாண்டிரம்பattu" },
+        { en: "Vandavasi", ta: "வந்தவாசி" },
+        { en: "Vettavalam", ta: "வெட்டவாளம்" },
+        { en: "Thellar", ta: "தெல்லார்" }
+    ],
+    "Tiruvarur": [
+        { en: "Tiruvarur", ta: "திருவாரூர்" },
+        { en: "Kodavasal", ta: "கோடவாசல்" },
+        { en: "Kottur", ta: "கோட்டூர்" },
+        { en: "Mannargudi", ta: "மன்னார்குடி" },
+        { en: "Nannilam", ta: "நன்னிலம்" },
+        { en: "Needamangalam", ta: "நீடாமங்கலம்" },
+        { en: "Thiruthuraipoondi", ta: "திருத்துறைப்பூண்டி" },
+        { en: "Valangaiman", ta: "வாளங்கைமான்" },
+        { en: "Muthupet", ta: "முத்துப்பேட்டை" }
+    ],
+    "Vellore": [
+        { en: "Vellore", ta: "வேலூர்" },
+        { en: "Anaicut", ta: "அணைக்கட்டு" },
+        { en: "Gudiyatham", ta: "குடியாத்தம்" },
+        { en: "K.V. Kuppam", ta: "கே.வி.குப்பம்" },
+        { en: "Katpadi", ta: "காட்பாடி" },
+        { en: "Peranambattu", ta: "பேரனம்பattu" },
+        { en: "Vellore East", ta: "வேலூர் கிழக்கு" },
+        { en: "Vellore West", ta: "வேலூர் மேற்கு" }
+    ],
+    "Viluppuram": [
+        { en: "Viluppuram", ta: "விழுப்புரம்" },
+        { en: "Gingee", ta: "செஞ்சி" },
+        { en: "Kandachipuram", ta: "கண்டச்சிபுரம்" },
+        { en: "Mailam", ta: "மைலம்" },
+        { en: "Marakkanam", ta: "மரக்காணம்" },
+        { en: "Melmalayanur", ta: "மேல்மலையனூர்" },
+        { en: "Tindivanam", ta: "திண்டிவனம்" },
+        { en: "Vanur", ta: "வானூர்" },
+        { en: "Vikravandi", ta: "வீராவாண்டி" },
+        { en: "Koliyanur", ta: "கொளியனூர்" }
+    ],
+    "Virudhunagar": [
+        { en: "Virudhunagar", ta: "விருதுநகர்" },
+        { en: "Aruppukkottai", ta: "அருப்புக்கோட்டை" },
+        { en: "Kariapatti", ta: "கரியப்பட்டி" },
+        { en: "Rajapalayam", ta: "ராஜபாளையம்" },
+        { en: "Sattur", ta: "சாத்தூர்" },
+        { en: "Sivakasi", ta: "சிவகாசி" },
+        { en: "Srivilliputhur", ta: "ஸ்ரீவில்லிபுத்தூர்" },
+        { en: "Tiruchuli", ta: "திருச்சுழி" },
+        { en: "Vembakottai", ta: "வெம்பக்கோட்டை" },
+        { en: "Watrap", ta: "வாத்ரப்" }
+    ]
+};
+
+        const crops = [
+            { en: "Rice", ta: "நெல்" },
+            { en: "Wheat", ta: "கோதுமை" },
+            { en: "Maize", ta: "மக்காச்சோளம்" },
+            { en: "Millets", ta: "தினை" },
+            { en: "Pulses", ta: "பருப்பு வகைகள்" },
+            { en: "Sugarcane", ta: "கரும்பு" },
+            { en: "Cotton", ta: "பருத்தி" },
+            { en: "Groundnut", ta: "நிலக்கடலை" },
+            { en: "Soybean", ta: "சோயாபீன்" },
+            { en: "Sunflower", ta: "சூரியகாந்தி" },
+            { en: "Coconut", ta: "தேங்காய்" },
+            { en: "Tea", ta: "தேயிலை" },
+            { en: "Coffee", ta: "காபி" },
+            { en: "Rubber", ta: "ரப்பர்" },
+            { en: "Spices", ta: "மசாலாப் பொருட்கள்" },
+            { en: "Vegetables", ta: "காய்கறிகள்" },
+            { en: "Fruits", ta: "பழங்கள்" }
+        ];
+        
+        const soilTypes = [
+            { en: "Alluvial Soil", ta: "வண்டல் மண்" },
+            { en: "Black Soil", ta: "கருமண்" },
+            { en: "Red Soil", ta: "சிவப்பு மண்" },
+            { en: "Laterite Soil", ta: "லேட்டரைட் மண்" },
+            { en: "Mountain Soil", ta: "மலை மண்" },
+            { en: "Desert Soil", ta: "பாலைவன மண்" },
+            { en: "Saline Soil", ta: "உப்பு மண்" },
+            { en: "Peaty Soil", ta: "பீட் மண்" },
+            { en: "Forest Soil", ta: "காடு மண்" }
+        ];
+        
+        const months = [
+            { en: "January", ta: "ஜனவரி" },
+            { en: "February", ta: "பிப்ரவரி" },
+            { en: "March", ta: "மார்ச்" },
+            { en: "April", ta: "ஏப்ரல்" },
+            { en: "May", ta: "மே" },
+            { en: "June", ta: "ஜூன்" },
+            { en: "July", ta: "ஜூலை" },
+            { en: "August", ta: "ஆகஸ்ட்" },
+            { en: "September", ta: "செப்டம்பர்" },
+            { en: "October", ta: "அக்டோபர்" },
+            { en: "November", ta: "நவம்பர்" },
+            { en: "December", ta: "டிசம்பர்" }
+        ];
+        
+        // Language functions
+        function changeLanguage() {
+            currentLang = document.getElementById('languageSelect').value;
+            localStorage.setItem('preferredLanguage', currentLang);
+            updateTexts();
+        }
+        
+        function updateTexts() {
+            document.querySelectorAll('[data-en]').forEach(element => {
+                if (element.tagName === 'INPUT' || element.tagName === 'BUTTON') {
+                    element.value = element.getAttribute('data-' + currentLang);
+                } else {
+                    element.textContent = element.getAttribute('data-' + currentLang);
+                }
+            });
+            
+            updateDropdownTexts();
+        }
+        
+        function updateDropdownTexts() {
+            // Update all select options
+            document.querySelectorAll('select').forEach(select => {
+                for (let i = 0; i < select.options.length; i++) {
+                    const option = select.options[i];
+                    if (option.getAttribute('data-' + currentLang)) {
+                        option.textContent = option.getAttribute('data-' + currentLang);
+                    }
+                }
+            });
+        }
+        
+        // Initialize dropdowns
+        function initializeDropdowns() {
+            // District dropdown
+            const districtSelect = document.getElementById('district');
+            districtSelect.innerHTML = '<option value="" data-en="Select District" data-ta="மாவட்டத்தைத் தேர்ந்தெடுக்கவும்">Select District</option>';
+            
+            districts.forEach(district => {
+                const option = document.createElement('option');
+                option.value = district.en;
+                option.textContent = district.en;
+                option.setAttribute('data-en', district.en);
+                option.setAttribute('data-ta', district.ta);
+                districtSelect.appendChild(option);
+            });
+            
+            // Month dropdown
+            const monthSelect = document.getElementById('month');
+            monthSelect.innerHTML = '<option value="" data-en="Select Month" data-ta="மாதத்தைத் தேர்ந்தெடுக்கவும்">Select Month</option>';
+            
+            months.forEach(month => {
+                const option = document.createElement('option');
+                option.value = month.en;
+                option.textContent = month.en;
+                option.setAttribute('data-en', month.en);
+                option.setAttribute('data-ta', month.ta);
+                monthSelect.appendChild(option);
+            });
+            
+            // Soil type dropdown
+            const soilSelect = document.getElementById('soilType');
+            soilSelect.innerHTML = '<option value="" data-en="Select Soil Type" data-ta="மண் வகையைத் தேர்ந்தெடுக்கவும்">Select Soil Type</option>';
+            
+            soilTypes.forEach(soil => {
+                const option = document.createElement('option');
+                option.value = soil.en;
+                option.textContent = soil.en;
+                option.setAttribute('data-en', soil.en);
+                option.setAttribute('data-ta', soil.ta);
+                soilSelect.appendChild(option);
+            });
+            
+            // Crop type dropdown
+            const cropSelect = document.getElementById('cropType');
+            cropSelect.innerHTML = '<option value="" data-en="Select Crop" data-ta="பயிரைத் தேர்ந்தெடுக்கவும்">Select Crop</option>';
+            
+            crops.forEach(crop => {
+                const option = document.createElement('option');
+                option.value = crop.en;
+                option.textContent = crop.en;
+                option.setAttribute('data-en', crop.en);
+                option.setAttribute('data-ta', crop.ta);
+                cropSelect.appendChild(option);
+            });
+            
+            // Set default values
+            document.getElementById('temperature').value = 28;
+            document.getElementById('rainfall').value = 100;
+        }
+        
+        // Update talukas based on selected district
+        function loadTaluks() {
+            const districtSelect = document.getElementById('district');
+            const talukSelect = document.getElementById('taluk');
+            const selectedDistrict = districtSelect.value;
+            
+            talukSelect.innerHTML = '<option value="" data-en="Select Taluk" data-ta="தாலுகாவைத் தேர்ந்தெடுக்கவும்">Select Taluk</option>';
+            
+            if (selectedDistrict && talukasByDistrict[selectedDistrict]) {
+                talukasByDistrict[selectedDistrict].forEach(taluk => {
+                    const option = document.createElement('option');
+                    option.value = taluk.en;
+                    option.textContent = taluk.en;
+                    option.setAttribute('data-en', taluk.en);
+                    option.setAttribute('data-ta', taluk.ta);
+                    talukSelect.appendChild(option);
+                });
+            } else {
+                talukSelect.innerHTML = '<option value="" data-en="No taluks available" data-ta="தாலுகாக்கள் இல்லை">No taluks available</option>';
+            }
+            
+            updateDropdownTexts();
+            
+            // Clear climate data when district changes
+            document.getElementById('temperature').value = '';
+            document.getElementById('rainfall').value = '';
+        }
+
+        // Add event listener for taluk change
+        document.addEventListener('DOMContentLoaded', function() {
+            initializeDropdowns();
+            // Set language from localStorage
+            document.getElementById('languageSelect').value = currentLang;
+            updateTexts();
+            
+            // Add taluk change listener
+            document.getElementById('taluk').addEventListener('change', function() {
+                loadClimate();
+            });
+        });
+
+        // Load climate data from backend based on district and taluk
+        async function loadClimate() {
+            const district = document.getElementById('district').value;
+            const taluk = document.getElementById('taluk').value;
+            const month = document.getElementById('month').value;
+            
+            // Only proceed if all three fields are selected
+            if (!district || !taluk || !month) {
+                document.getElementById('temperature').value = '';
+                document.getElementById('rainfall').value = '';
+                return;
+            }
+            
+            try {
+                // Try to get specific data for district + taluk + month
+                const response = await fetch(`/api/climate/${district}/${taluk}/${month}`);
+                if (response.ok) {
+                    const climate = await response.json();
+                    document.getElementById('temperature').value = climate.temperature;
+                    document.getElementById('rainfall').value = climate.rainfall;
+                    return;
+                }
+                
+                // If specific data not found, try district + month only
+                const fallbackResponse = await fetch(`/api/climate/${district}/${month}`);
+                if (fallbackResponse.ok) {
+                    const climate = await fallbackResponse.json();
+                    document.getElementById('temperature').value = climate.temperature;
+                    document.getElementById('rainfall').value = climate.rainfall;
+                    return;
+                }
+                
+                // If both API calls fail, use smart defaults
+                throw new Error('API not available, using smart defaults');
+                
+            } catch (error) {
+                console.log('Using smart climate defaults:', error.message);
+                setSmartClimateDefaults(district, taluk, month);
+            }
+        }
+
+        // Smart climate defaults with realistic Tamil Nadu data
+        function setSmartClimateDefaults(district, taluk, month) {
+            const monthNum = months.findIndex(m => m.en === month) + 1;
+            
+            // Detailed climate data for Tamil Nadu districts
+            const districtClimateData = {
+                "Chennai": { 
+                    summer: { temp: 35, rain: 25 },
+                    monsoon: { temp: 32, rain: 300 },
+                    winter: { temp: 28, rain: 80 },
+                    autumn: { temp: 30, rain: 150 }
+                },
+                "Coimbatore": {
+                    summer: { temp: 34, rain: 40 },
+                    monsoon: { temp: 29, rain: 180 },
+                    winter: { temp: 26, rain: 60 },
+                    autumn: { temp: 28, rain: 120 }
+                },
+                "Madurai": {
+                    summer: { temp: 36, rain: 35 },
+                    monsoon: { temp: 32, rain: 160 },
+                    winter: { temp: 28, rain: 70 },
+                    autumn: { temp: 31, rain: 110 }
+                },
+                "Salem": {
+                    summer: { temp: 35, rain: 45 },
+                    monsoon: { temp: 30, rain: 200 },
+                    winter: { temp: 26, rain: 65 },
+                    autumn: { temp: 29, rain: 130 }
+                },
+                "Tiruchirappalli": {
+                    summer: { temp: 37, rain: 30 },
+                    monsoon: { temp: 33, rain: 140 },
+                    winter: { temp: 28, rain: 55 },
+                    autumn: { temp: 32, rain: 100 }
+                },
+                "Tirunelveli": {
+                    summer: { temp: 35, rain: 50 },
+                    monsoon: { temp: 31, rain: 220 },
+                    winter: { temp: 27, rain: 75 },
+                    autumn: { temp: 30, rain: 140 }
+                },
+                "Erode": {
+                    summer: { temp: 36, rain: 35 },
+                    monsoon: { temp: 30, rain: 170 },
+                    winter: { temp: 26, rain: 50 },
+                    autumn: { temp: 29, rain: 110 }
+                },
+                "Vellore": {
+                    summer: { temp: 38, rain: 20 },
+                    monsoon: { temp: 33, rain: 120 },
+                    winter: { temp: 25, rain: 40 },
+                    autumn: { temp: 30, rain: 80 }
+                },
+                "Thanjavur": {
+                    summer: { temp: 37, rain: 40 },
+                    monsoon: { temp: 32, rain: 180 },
+                    winter: { temp: 27, rain: 60 },
+                    autumn: { temp: 31, rain: 120 }
+                },
+                "Kanyakumari": {
+                    summer: { temp: 32, rain: 80 },
+                    monsoon: { temp: 29, rain: 350 },
+                    winter: { temp: 28, rain: 120 },
+                    autumn: { temp: 30, rain: 200 }
+                },
+                "Dindigul": {
+                    summer: { temp: 35, rain: 30 },
+                    monsoon: { temp: 30, rain: 150 },
+                    winter: { temp: 25, rain: 45 },
+                    autumn: { temp: 28, rain: 100 }
+                },
+                "Tiruppur": {
+                    summer: { temp: 35, rain: 35 },
+                    monsoon: { temp: 30, rain: 160 },
+                    winter: { temp: 26, rain: 50 },
+                    autumn: { temp: 29, rain: 110 }
+                },
+                "Kanchipuram": {
+                    summer: { temp: 36, rain: 30 },
+                    monsoon: { temp: 32, rain: 250 },
+                    winter: { temp: 27, rain: 70 },
+                    autumn: { temp: 30, rain: 140 }
+                },
+                "Cuddalore": {
+                    summer: { temp: 34, rain: 50 },
+                    monsoon: { temp: 31, rain: 280 },
+                    winter: { temp: 27, rain: 90 },
+                    autumn: { temp: 30, rain: 160 }
+                },
+                "Nagapattinam": {
+                    summer: { temp: 33, rain: 60 },
+                    monsoon: { temp: 31, rain: 320 },
+                    winter: { temp: 27, rain: 100 },
+                    autumn: { temp: 30, rain: 180 }
+                },
+                "Nilgiris": {
+                    summer: { temp: 22, rain: 120 },
+                    monsoon: { temp: 18, rain: 400 },
+                    winter: { temp: 15, rain: 80 },
+                    autumn: { temp: 19, rain: 200 }
+                },
+                "Theni": {
+                    summer: { temp: 33, rain: 40 },
+                    monsoon: { temp: 29, rain: 190 },
+                    winter: { temp: 25, rain: 60 },
+                    autumn: { temp: 28, rain: 130 }
+                },
+                "Virudhunagar": {
+                    summer: { temp: 36, rain: 25 },
+                    monsoon: { temp: 32, rain: 140 },
+                    winter: { temp: 27, rain: 40 },
+                    autumn: { temp: 31, rain: 90 }
+                },
+                "Krishnagiri": {
+                    summer: { temp: 37, rain: 25 },
+                    monsoon: { temp: 32, rain: 130 },
+                    winter: { temp: 26, rain: 35 },
+                    autumn: { temp: 30, rain: 85 }
+                },
+                "Dharmapuri": {
+                    summer: { temp: 36, rain: 30 },
+                    monsoon: { temp: 31, rain: 150 },
+                    winter: { temp: 25, rain: 40 },
+                    autumn: { temp: 29, rain: 100 }
+                },
+                // Default for any district not listed
+                "default": {
+                    summer: { temp: 34, rain: 40 },
+                    monsoon: { temp: 30, rain: 180 },
+                    winter: { temp: 26, rain: 60 },
+                    autumn: { temp: 29, rain: 120 }
+                }
+            };
+
+            // Determine season
+            let season;
+            if (monthNum >= 3 && monthNum <= 5) {
+                season = "summer";
+            } else if (monthNum >= 6 && monthNum <= 8) {
+                season = "monsoon";
+            } else if (monthNum >= 9 && monthNum <= 11) {
+                season = "autumn";
+            } else {
+                season = "winter";
+            }
+
+            // Get climate data for the district or use default
+            const climateData = districtClimateData[district] || districtClimateData["default"];
+            const climate = climateData[season];
+
+            // Apply taluk-specific adjustments
+            const talukAdjustments = {
+                // Hill stations
+                "Udhagamandalam": { temp: -12, rain: 100 },
+                "Kodaikanal": { temp: -10, rain: 120 },
+                "Yercaud": { temp: -8, rain: 80 },
+                "Coonoor": { temp: -11, rain: 90 },
+                "Kotagiri": { temp: -9, rain: 110 },
+                "Valparai": { temp: -8, rain: 150 },
+                "Gudalur": { temp: -10, rain: 130 },
+                
+                // Coastal taluks - slightly cooler, more rain
+                "Chennai": { temp: -1, rain: 50 },
+                "Mylapore": { temp: -1, rain: 50 },
+                "Nagapattinam": { temp: -2, rain: 80 },
+                "Cuddalore": { temp: -1, rain: 70 },
+                "Thoothukudi": { temp: -1, rain: 60 },
+                "Rameswaram": { temp: -1, rain: 90 },
+                
+                // Dry regions - hotter, less rain
+                "Ramanathapuram": { temp: 2, rain: -40 },
+                "Paramakudi": { temp: 2, rain: -50 },
+                "Aruppukkottai": { temp: 1, rain: -30 },
+                "Virudhunagar": { temp: 1, rain: -20 }
+            };
+
+            // Apply taluk adjustment if available
+            const adjustment = talukAdjustments[taluk] || { temp: 0, rain: 0 };
+            
+            const finalTemp = climate.temp + adjustment.temp;
+            const finalRain = Math.max(10, climate.rain + adjustment.rain);
+
+            document.getElementById('temperature').value = Math.round(finalTemp * 10) / 10;
+            document.getElementById('rainfall').value = Math.round(finalRain * 10) / 10;
+        }
+        
+        // Form validation and submission
+        function showError(message) {
+            const errorDiv = document.getElementById('error');
+            const errorMessage = document.getElementById('errorMessage');
+            errorMessage.textContent = message;
+            errorDiv.style.display = 'block';
+            
+            setTimeout(() => {
+                errorDiv.style.display = 'none';
+            }, 5000);
+        }
+        
+        function hideError() {
+            document.getElementById('error').style.display = 'none';
+        }
+        
+        function validateForm(formData) {
+            const required = ['district', 'taluk', 'month', 'soilType', 'cropType'];
+            for (let field of required) {
+                if (!formData[field]) {
+                    showError(`Please select ${field}`);
+                    return false;
+                }
+            }
+            
+            if (!formData.landArea || formData.landArea <= 0) {
+                showError('Please enter a valid land area');
+                return false;
+            }
+            
+            return true;
+        }
+        
+        // Form submission
+        document.getElementById('predictionForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            hideError();
+            
+            const formData = {
+                district: document.getElementById('district').value,
+                taluk: document.getElementById('taluk').value,
+                month: document.getElementById('month').value,
+                year: document.getElementById('year').value,
+                temperature: document.getElementById('temperature').value,
+                rainfall: document.getElementById('rainfall').value,
+                soilType: document.getElementById('soilType').value,
+                landArea: document.getElementById('landArea').value,
+                cropType: document.getElementById('cropType').value
+            };
+
+            // Validate form
+            if (!validateForm(formData)) {
+                return;
+            }
+
+            // Show loading
+            document.getElementById('loading').style.display = 'block';
+            document.querySelector('.prediction-form').style.display = 'none';
+
+            try {
+                console.log('Sending prediction request:', formData);
+                
+                const response = await fetch('/api/predict', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(formData)
+                });
+
+                if (!response.ok) {
+                    const errorData = await response.json();
+                    throw new Error(errorData.error || `HTTP error! status: ${response.status}`);
+                }
+
+                const result = await response.json();
+                console.log('Prediction result:', result);
+                
+                if (result.error) {
+                    throw new Error(result.error);
+                }
+                
+                // Store both input data and result in sessionStorage
+                sessionStorage.setItem('predictionResult', JSON.stringify(result));
+                sessionStorage.setItem('inputData', JSON.stringify(formData));
+
+                // Also save to server-side session so results can be viewed from server if needed
+                try {
+                    await fetch('/api/save_result', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ inputData: formData, predictionResult: result })
+                    });
+                    console.log('Saved result to server session');
+                } catch (e) {
+                    console.warn('Failed to save result on server:', e);
+                }
+
+                console.log('Data stored in sessionStorage, redirecting...');
+
+                // Redirect to results page
+                window.location.href = '/results';
+                
+            } catch (error) {
+                console.error('Prediction error:', error);
+                showError('Error: ' + error.message);
+                document.getElementById('loading').style.display = 'none';
+                document.querySelector('.prediction-form').style.display = 'block';
+            }
+        });
+    </script>
+</body>
+</html>

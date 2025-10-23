@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CropWise TN - Alternative Crop Suggestion</title>
+</head>
+<body style="font-family: 'Segoe UI', sans-serif; background-color: #e9f9ef; margin: 0; padding: 0; color: #222;">
+  
+  <!-- Header -->
+  <header style="background-color: #10b981; color: white; padding: 15px 0;">
+    <div style="width: 90%; margin: 0 auto; display: flex; justify-content: space-between; align-items: center;">
+      <h1 style="margin: 0; font-size: 24px;">
+        <a href="/" style="color: white; text-decoration: none;">🌾 CropWise TN</a>
+      </h1>
+      <nav>
+        <select id="languageSelect" onchange="changeLanguage()" style="padding: 6px 10px; border-radius: 5px; border: none;">
+          <option value="en">English</option>
+          <option value="ta">தமிழ்</option>
+        </select>
+      </nav>
+    </div>
+  </header>
+
+  <main style="width: 90%; max-width: 950px; margin: 30px auto;">
+    <h2 data-en="Recommended Alternative Crop" data-ta="பரிந்துரைக்கப்பட்ட மாற்று பயிர்"
+        style="color: #34d399; text-align: center; margin-bottom: 25px;">
+      Recommended Alternative Crop
+    </h2>
+
+    <!-- Alert Card -->
+    <div style="background-color: #fff8e6; border-left: 5px solid #f4a100; padding: 15px 20px; border-radius: 8px; margin-bottom: 25px;">
+      <h3 data-en="⚠ Better Alternative Available" data-ta="⚠ சிறந்த மாற்று கிடைக்கிறது" style="margin: 0; color: #b36b00;">
+        ⚠ Better Alternative Available
+      </h3>
+      <p style="margin-top: 8px; color: #555;">
+        We found a better crop option for your current conditions that may yield better results:
+      </p>
+    </div>
+
+    <!-- Alternative Crop Card -->
+    <div id="alternativeCropContainer"></div>
+
+    <!-- Buttons -->
+    <div style="text-align: center; margin-top: 30px;">
+      <a href="/predict" style="background-color: #10b981; color: white; text-decoration: none; padding: 10px 20px; border-radius: 5px; margin-right: 10px; font-weight: 500;">Try New Prediction</a>
+      <a href="/results" style="background-color: #e0f3eb; color: #059669; text-decoration: none; padding: 10px 20px; border-radius: 5px; font-weight: 500;">Back to Results</a>
+    </div>
+  </main>
+
+  <script>
+    // Load saved language from localStorage or default to English
+    let currentLang = localStorage.getItem('preferredLanguage') || 'en';
+    
+    function changeLanguage() {
+      currentLang = document.getElementById('languageSelect').value;
+      localStorage.setItem('preferredLanguage', currentLang);
+      updateTexts();
+    }
+    
+    function updateTexts() {
+      document.querySelectorAll('[data-en]').forEach(el => {
+        el.textContent = el.getAttribute('data-' + currentLang);
+      });
+    }
+
+    async function loadAlternativeCropData(cropType) {
+      try {
+        const inputData = JSON.parse(sessionStorage.getItem('inputData'));
+        const predictionData = { ...inputData, cropType };
+        const response = await fetch('/api/alternative_predict', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(predictionData)
+        });
+        if (!response.ok) throw new Error('Failed to fetch crop data');
+        return await response.json();
+      } catch (error) {
+        console.error(error);
+        return null;
+      }
+    }
+
+    function displayCropCard(cropData, reason) {
+      const inputData = JSON.parse(sessionStorage.getItem('inputData'));
+      const totalYield = cropData.yieldPerHectare * parseFloat(inputData.landArea);
+      const totalRevenue = (totalYield * cropData.marketPrice) / 100;
+
+      return `
+        <div style="background-color: white; border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); padding: 20px; margin-bottom: 25px;">
+          <h3 style="color: #02a36b; margin-top: 0;font-size: 25px;">${cropData.cropType}</h3>
+          <p style="margin-top: 5px; "><strong data-en="Why this alternative?" data-ta="இந்த மாற்று ஏன்?">Why this alternative?</strong> ${reason}</p><br>
+
+          <div style="background-color: #f4fdf8; border: 1px solid #bde7d3; border-radius: 10px; padding: 20px; margin-top: 15px;">
+  <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; color: #1b4332; font-size: 15px;">
+    <div><strong data-en="Predicted Yield:" data-ta="கணிக்கப்பட்ட விளைச்சல்:">Predicted Yield:</strong><br>${cropData.yieldPerHectare.toFixed(2)} kg/hectare</div>
+    <div><strong data-en="Total Yield:" data-ta="மொத்த விளைச்சல்:">Total Yield:</strong><br>${totalYield.toFixed(2)} kg</div>
+    <div><strong data-en="Duration:" data-ta="காலம்:">Duration:</strong><br>${cropData.duration} days</div>
+    <div><strong data-en="Market Price:" data-ta="சந்தை விலை:">Market Price:</strong><br>₹${cropData.marketPrice}/quintal</div>
+    <div style="grid-column: span 2;"><strong data-en="Expected Revenue:" data-ta="எதிர்பார்க்கப்படும் வருவாய்:">Expected Revenue:</strong><br>₹${totalRevenue.toFixed(2)}</div>
+  </div>
+</div>
+
+          <div style="background-color: #f3fcf7; border: 1px solid #cceede; border-radius: 8px; padding: 15px 20px; margin-top: 20px;">
+  <h4 style="color: #02a36b; margin: 0 0 8px 0;" data-en="Irrigation Recommendation" data-ta="நீர்ப்பாசன பரிந்துரை">Irrigation Recommendation</h4>
+  <p style="margin: 0;">${cropData.irrigationType}</p>
+</div>
+
+
+<!-- Pesticide Recommendations -->
+<div style="margin-top: 25px; background-color: #f3fcf7; border: 1px solid #cceede; border-radius: 10px; padding: 20px;">
+  <h4 style="color: #02a36b; margin-bottom: 15px; font-size: 20px;" data-en="Pesticide Recommendations" data-ta="பூச்சிக்கொல்லி பரிந்துரைகள்">Pesticide Recommendations</h4>
+
+  <div style="display: flex; flex-wrap: wrap; gap: 20px;">
+    <!-- Organic Pesticides -->
+    <div style="flex: 1; min-width: 280px; background-color: #ffffff; border: 1px solid #dcefe3; border-radius: 8px; padding: 15px;">
+      <h5 style="color: #05674d; font-size: 17px; margin: 0 0 10px 0;" data-en="Organic Pesticides" data-ta="கரிம பூச்சிக்கொல்லிகள்">Organic Pesticides</h5>
+      <ul style="margin: 0; padding-left: 20px;">
+        ${cropData.pesticides.organic.map(p => `
+          <li style="font-size: 15px; line-height: 1.6;">
+            <strong style="color: #024731; font-size: 13px;">${p.name}:</strong> ${p.quantity}
+          </li>
+        `).join('')}
+      </ul>
+    </div>
+
+    <!-- Inorganic Pesticides -->
+    <div style="flex: 1; min-width: 280px; background-color: #ffffff; border: 1px solid #dcefe3; border-radius: 8px; padding: 15px;">
+      <h5 style="color: #05674d; font-size: 17px; margin: 0 0 10px 0;" data-en="Inorganic Pesticides" data-ta="கனிம பூச்சிக்கொல்லிகள்">Inorganic Pesticides</h5>
+      <ul style="margin: 0; padding-left: 20px;">
+        ${cropData.pesticides.inorganic.map(p => `
+          <li style="font-size: 15px; line-height: 1.6;">
+            <strong style="color: #024731; font-size: 13px;">${p.name}:</strong> ${p.quantity}
+          </li>
+        `).join('')}
+      </ul>
+    </div>
+  </div>
+</div>
+
+<!-- Multi-Cropping Options -->
+<div style="margin-top: 25px; background-color: #f3fcf7; border: 1px solid #cceede; border-radius: 10px; padding: 20px;">
+  <h4 style="color: #02a36b; font-size: 20px; margin-bottom: 15px;" data-en="Multi-Cropping Options" data-ta="பல-பயிர் விருப்பங்கள்">Multi-Cropping Options</h4>
+
+  ${cropData.multiCroppingRecommendations.map(rec => `
+    <div style="background-color: #ffffff; border: 1px solid #dcefe3; border-radius: 8px; padding: 15px; margin-bottom: 10px;">
+      <h5 style="color: #05674d; margin: 0 0 10px 0; font-size: 17px;">${rec.crop}</h5>
+      <p style="margin: 5px 0; font-size: 13px;">
+        <strong style="color: #024731;" data-en="Compatibility:" data-ta="இணக்கம்:">Compatibility:</strong> ${rec.compatibility}
+      </p>
+      <p style="margin: 0; font-size: 13px;">
+        <strong style="color: #024731;" data-en="Benefit:" data-ta="நன்மை:">Benefit:</strong> ${rec.benefit}
+      </p>
+    </div>
+  `).join('')}
+</div>
+
+
+      `;
+    }
+
+    window.addEventListener('DOMContentLoaded', async () => {
+      // Set language from localStorage
+      document.getElementById('languageSelect').value = currentLang;
+      updateTexts();
+      
+      const resultData = sessionStorage.getItem('predictionResult');
+      const inputData = sessionStorage.getItem('inputData');
+      const container = document.getElementById('alternativeCropContainer');
+
+      if (!resultData || !inputData) {
+        container.innerHTML = `<div style="background:#fff; padding:20px; border-radius:8px; text-align:center; color:red;">No prediction data found.</div>`;
+        return;
+      }
+
+      const result = JSON.parse(resultData);
+      if (result.alternativeCrops && result.alternativeCrops.length > 0) {
+        const altCrop = result.alternativeCrops[0];
+        const altCropData = await loadAlternativeCropData(altCrop.crop);
+        if (altCropData) container.innerHTML = displayCropCard(altCropData, altCrop.reason);
+        else container.innerHTML = `<div style="background:#fff; padding:20px; text-align:center; color:red;">Failed to load data.</div>`;
+      } else {
+        container.innerHTML = `<div style="background:#fff; padding:20px; text-align:center; color:gray;">No alternative crops available.</div>`;
+      }
+
+      updateTexts();
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CropWise TN - Results</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <header>
+        <div class="container">
+            <h1><a href="/">🌾 CropWise TN</a></h1>
+            <nav>
+                <select id="languageSelect" onchange="changeLanguage()">
+                    <option value="en">English</option>
+                    <option value="ta">தமிழ்</option>
+                </select>
+            </nav>
+        </div>
+    </header>
+
+    <main class="container">
+        <h2 data-en="Prediction Results" data-ta="கணிப்பு முடிவுகள்">Prediction Results</h2>
+
+        <div id="resultsContainer">
+            <!-- Results will be populated by JavaScript -->
+        </div>
+
+        <div class="actions">
+            <a href="/predict" class="btn btn-secondary" data-en="New Prediction" data-ta="புதிய கணிப்பு">
+                New Prediction
+            </a>
+        </div>
+    </main>
+
+    <script>
+        // Load saved language from localStorage or default to English
+        let currentLang = localStorage.getItem('preferredLanguage') || 'en';
+
+        function changeLanguage() {
+            currentLang = document.getElementById('languageSelect').value;
+            localStorage.setItem('preferredLanguage', currentLang);
+            updateTexts();
+        }
+
+        function updateTexts() {
+            document.querySelectorAll('[data-en]').forEach(element => {
+                element.textContent = element.getAttribute('data-' + currentLang);
+            });
+        }
+
+        // Load and display results
+        window.addEventListener('DOMContentLoaded', () => {
+            // Set language from localStorage
+            document.getElementById('languageSelect').value = currentLang;
+            updateTexts();
+            
+            const resultData = sessionStorage.getItem('predictionResult');
+            const inputData = sessionStorage.getItem('inputData');
+            
+            if (!resultData || !inputData) {
+                document.getElementById('resultsContainer').innerHTML = `
+                    <div class="error">
+                        <p data-en="No prediction data found. Please make a prediction first." 
+                           data-ta="கணிப்பு தரவு எதுவும் கிடைக்கவில்லை. முதலில் கணிப்பு செய்யவும்.">
+                            No prediction data found. Please make a prediction first.
+                        </p>
+                        <a href="/predict" class="btn btn-primary" data-en="Go to Prediction" data-ta="கணிப்புக்கு செல்லவும்">Go to Prediction</a>
+                    </div>
+                `;
+                updateTexts();
+                return;
+            }
+
+            const result = JSON.parse(resultData);
+            const input = JSON.parse(inputData);
+
+            console.log('Result data:', result);
+            console.log('Input data:', input);
+
+            const container = document.getElementById('resultsContainer');
+            
+            // Build the yield analysis reasons list
+            const reasonsList = result.yieldAnalysis && result.yieldAnalysis.isLow && result.yieldAnalysis.reasons
+                ? result.yieldAnalysis.reasons.map(reason => `<li>${reason}</li>`).join('')
+                : '';
+
+            // Build pesticides lists with fallbacks
+            const organicPesticidesList = result.pesticides && result.pesticides.organic
+                ? result.pesticides.organic.map(p => `<li><strong>${p.name || 'Organic Pesticide'}</strong>: ${p.quantity || 'Standard dosage'}</li>`).join('')
+                : '<li><strong>Neem Oil</strong>: 2 liters per acre</li><li><strong>Biocontrol agents</strong>: 1 kg per acre</li>';
+
+            const inorganicPesticidesList = result.pesticides && result.pesticides.inorganic
+                ? result.pesticides.inorganic.map(p => `<li><strong>${p.name || 'Inorganic Pesticide'}</strong>: ${p.quantity || 'Standard dosage'}</li>`).join('')
+                : '<li><strong>General pesticide</strong>: 500 ml per acre</li><li><strong>Fungicide</strong>: 300 grams per acre</li>';
+
+            // Build multi-cropping recommendations with fallbacks
+            const multiCroppingList = result.multiCroppingRecommendations
+                ? result.multiCroppingRecommendations.map(rec => `
+                    <div class="multi-crop-item">
+                        <h4>${rec.crop || 'Companion Crop'}</h4>
+                        <p><strong data-en="Compatibility:" data-ta="இணக்கம்:">Compatibility:</strong> ${rec.compatibility || 'Good'}</p>
+                        <p><strong data-en="Benefit:" data-ta="நன்மை:">Benefit:</strong> ${rec.benefit || 'Improves soil health and yield'}</p>
+                    </div>
+                `).join('')
+                : `
+                    <div class="multi-crop-item">
+                        <h4>Legumes</h4>
+                        <p><strong data-en="Compatibility:" data-ta="இணக்கம்:">Compatibility:</strong> Good</p>
+                        <p><strong data-en="Benefit:" data-ta="நன்மை:">Benefit:</strong> Nitrogen fixation, soil health improvement</p>
+                    </div>
+                `;
+
+            // Calculate total revenue properly
+            const totalYield = result.yieldPerHectare * parseFloat(input.landArea);
+            const totalRevenue = (totalYield * result.marketPrice) / 100; // Assuming marketPrice is per quintal (100kg)
+
+            container.innerHTML = `
+                <div class="result-card">
+                    <h3 data-en="Input Summary" data-ta="உள்ளீடு சுருக்கம்">Input Summary</h3>
+                    <div class="result-grid">
+                        <div class="result-item">
+                            <span class="label" data-en="Location:" data-ta="இடம்:">Location:</span>
+                            <span class="value">${input.district || 'Not specified'}, ${input.taluk || 'Not specified'}</span>
+                        </div>
+                        <div class="result-item">
+                            <span class="label" data-en="Month:" data-ta="மாதம்:">Month:</span>
+                            <span class="value">${input.month || 'Not specified'} ${input.year || 'Not specified'}</span>
+                        </div>
+                        <div class="result-item">
+                            <span class="label" data-en="Crop:" data-ta="பயிர்:">Crop:</span>
+                            <span class="value">${input.cropType || 'Not specified'}</span>
+                        </div>
+                        <div class="result-item">
+                            <span class="label" data-en="Land Area:" data-ta="நில பரப்பு:">Land Area:</span>
+                            <span class="value">${input.landArea || '0'} hectares</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="result-card highlight">
+                    <h3 data-en="Predicted Yield" data-ta="கணிக்கப்பட்ட விளைச்சல்">Predicted Yield</h3>
+                    <div class="big-number">
+                        ${(result.yieldPerHectare || 0).toFixed(2)}
+                        <span class="unit" data-en="kg/hectare" data-ta="கிலோ/ஹெக்டேர்">kg/hectare</span>
+                    </div>
+                    <div class="result-item">
+                        <span class="label" data-en="Total Expected Yield:" data-ta="மொத்த எதிர்பார்க்கப்படும் விளைச்சல்:">Total Expected Yield:</span>
+                        <span class="value">${totalYield.toFixed(2)} kg</span>
+                    </div>
+                </div>
+
+                <div class="result-card">
+                    <h3 data-en="Crop Information" data-ta="பயிர் தகவல்">Crop Information</h3>
+                    <div class="result-grid">
+                        <div class="result-item">
+                            <span class="label" data-en="Duration:" data-ta="காலம்:">Duration:</span>
+                            <span class="value">${result.duration || 120} days</span>
+                        </div>
+                        <div class="result-item">
+                            <span class="label" data-en="Market Price:" data-ta="சந்தை விலை:">Market Price:</span>
+                            <span class="value">₹${result.marketPrice || 2500} per quintal</span>
+                        </div>
+                        <div class="result-item">
+                            <span class="label" data-en="Expected Revenue:" data-ta="எதிர்பார்க்கப்படும் வருவாய்:">Expected Revenue:</span>
+                            <span class="value">₹${totalRevenue.toFixed(2)}</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="result-card">
+                    <h3 data-en="Irrigation Recommendation" data-ta="நீர்ப்பாசன பரிந்துரை">Irrigation Recommendation</h3>
+                    <p>${result.irrigationType || 'Drip Irrigation (Recommended for water conservation)'}</p>
+                </div>
+
+                ${result.yieldAnalysis && result.yieldAnalysis.isLow ? `
+                <div class="result-card warning">
+                    <h3 data-en="⚠ Yield Analysis" data-ta="⚠ விளைச்சல் பகுப்பாய்வு">⚠ Yield Analysis</h3>
+                    <p data-en="Predicted yield is lower than expected. Here's why:" 
+                       data-ta="கணிக்கப்பட்ட விளைச்சல் எதிர்பார்த்ததை விட குறைவாக உள்ளது. காரணங்கள்:">
+                        Predicted yield is lower than expected. Here's why:
+                    </p>
+                    <ul>${reasonsList}</ul>
+                </div>
+                ` : ''}
+
+                <div class="result-card">
+                    <h3 data-en="Pesticide Recommendations" data-ta="பூச்சிக்கொல்லி பரிந்துரைகள்">Pesticide Recommendations</h3>
+                    
+                    <div class="pesticide-section">
+                        <h4 data-en="Organic Pesticides" data-ta="கரிம பூச்சிக்கொல்லிகள்">Organic Pesticides</h4>
+                        <ul>${organicPesticidesList}</ul>
+                    </div>
+                    
+                    <div class="pesticide-section">
+                        <h4 data-en="Inorganic Pesticides" data-ta="கனிம பூச்சிக்கொல்லிகள்">Inorganic Pesticides</h4>
+                        <ul>${inorganicPesticidesList}</ul>
+                    </div>
+                </div>
+
+                <div class="result-card">
+                    <h3 data-en="Multi-Cropping Recommendations" data-ta="பல-பயிர் பரிந்துரைகள்">Multi-Cropping Recommendations</h3>
+                    <p data-en="Consider growing these crops alongside your main crop:" 
+                       data-ta="உங்கள் முக்கிய பயிருடன் இந்த பயிர்களை வளர்க்க பரிந்துரைக்கப்படுகிறது:">
+                        Consider growing these crops alongside your main crop:
+                    </p>
+                    <div class="multi-cropping-list">
+                        ${multiCroppingList}
+                    </div>
+                </div>
+
+                <!-- ALTERNATIVE CROPS SECTION -->
+                ${result.yieldAnalysis && result.yieldAnalysis.isLow && result.alternativeCrops && result.alternativeCrops.length > 0 ? `
+                <div class="result-card warning">
+                    <h3 data-en="🚨 Recommended Alternative Crop" data-ta="🚨 பரிந்துரைக்கப்பட்ட மாற்று பயிர்">🚨 Recommended Alternative Crop</h3>
+                    <p data-en="We found a better crop option for your current conditions:" 
+                       data-ta="உங்கள் தற்போதைய நிலைமைகளுக்கு சிறந்த பயிர் விருப்பத்தை நாங்கள் கண்டறிந்துள்ளோம்:">
+                        We found a better crop option for your current conditions:
+                    </p>
+                    <p><strong>${result.alternativeCrops[0].crop}</strong>: ${result.alternativeCrops[0].reason}</p>
+                    <a href="/alternative_results" class="btn btn-warning" data-en="View Recommended Alternative" data-ta="பரிந்துரைக்கப்பட்ட மாற்றைக் காண்க">
+                        View Recommended Alternative
+                    </a>
+                </div>
+                ` : ''}
+            `;
+
+            // Update texts after loading content
+            updateTexts();
+        });
+    </script>
+</body>
+</html>
